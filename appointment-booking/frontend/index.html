@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Appointment Booking System</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+    <style>
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+        margin: 0;
+        padding: 0;
+        background-color: #f9fafb;
+      }
+      
+      .container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 20px;
+      }
+      
+      .header {
+        background: white;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        padding: 1rem 0;
+        margin-bottom: 2rem;
+      }
+      
+      .header-content {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 0 20px;
+      }
+      
+      .card {
+        background: white;
+        border-radius: 0.5rem;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        padding: 1.5rem;
+        margin-bottom: 1rem;
+      }
+      
+      .btn {
+        padding: 0.5rem 1rem;
+        border: none;
+        border-radius: 0.375rem;
+        cursor: pointer;
+        font-weight: 500;
+        transition: background-color 0.2s;
+      }
+      
+      .btn-primary {
+        background-color: #4f46e5;
+        color: white;
+      }
+      
+      .btn-primary:hover {
+        background-color: #4338ca;
+      }
+      
+      .form-input {
+        width: 100%;
+        padding: 0.5rem;
+        border: 1px solid #d1d5db;
+        border-radius: 0.375rem;
+        margin-bottom: 1rem;
+        box-sizing: border-box;
+      }
+      
+      .error {
+        background-color: #fef2f2;
+        border: 1px solid #fecaca;
+        color: #dc2626;
+        padding: 0.75rem;
+        border-radius: 0.375rem;
+        margin-bottom: 1rem;
+      }
+      
+      .success {
+        background-color: #f0fdf4;
+        border: 1px solid #bbf7d0;
+        color: #16a34a;
+        padding: 0.75rem;
+        border-radius: 0.375rem;
+        margin-bottom: 1rem;
+      }
+      
+      .grid {
+        display: grid;
+        gap: 1rem;
+      }
+      
+      @media (min-width: 768px) {
+        .grid-cols-2 {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      
+      @media (min-width: 1024px) {
+        .grid-cols-3 {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    
+    <script type="text/babel">
+      const { useState, useEffect, useCallback } = React;
+      
+      // API base URL
+      const API_BASE = 'http://localhost:3001';
+      
+      function App() {
+        const [user, setUser] = useState(null);
+        const [page, setPage] = useState('login');
+        const [error, setError] = useState('');
+        const [success, setSuccess] = useState('');
+        
+        // Check if user is logged in
+        useEffect(() => {
+          const savedUser = localStorage.getItem('user');
+          if (savedUser) {
+            setUser(JSON.parse(savedUser));
+            setPage('dashboard');
+          }
+        }, []);
+        
+        const handleLogin = async (email, password) => {
+  try {
+    setError('');
+    const response = await axios.post(`${API_BASE}/api/login`, {
+      email,
+      password
+    });
+    
+    setUser(response.data.user);
+    localStorage.setItem('user', JSON.stringify(response.data.user));
+    localStorage.setItem('token', response.data.token); // Store the token
+    setPage('dashboard');
+    setSuccess('Login successful!');
+    
+  } catch (error) {
+    setError(error.response?.data?.error || 'Login failed');
+  }
+};
+        
+        const handleRegister = async (name, email, password) => {
+  try {
+    setError('');
+    const response = await axios.post(`${API_BASE}/api/register`, {
+      name,
+      email,
+      password
+    });
+    
+    setSuccess('Registration successful! Please login.');
+    setPage('login');
+    
+  } catch (error) {
+    setError(error.response?.data?.error || 'Registration failed');
+  }
+};
+        // API helper with authentication
+const apiRequest = async (method, url, data = null) => {
+  const token = localStorage.getItem('token');
+  const config = {
+    method,
+    url: `${API_BASE}${url}`,
+    headers: {
+      'Authorization': `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    }
+  };
+  
+  if (data) {
+    config.data = data;
+  }
+  
+  try {
+    const response = await axios(config);
+    return response.data;
+  } catch (error) {
+    if (error.response?.status === 401) {
+      // Token expired or invalid
+      localStorage.removeItem('user');
+      localStorage.removeItem('token');
+      window.location.reload();
+    }
+    throw error;
+  }
+};
+        
+        const handleLogout = () => {
+          setUser(null);
+          localStorage.removeItem('user');
+          setPage('login');
+          setSuccess('Logged out successfully');
+        };
+        
+        return (
+          <div>
+            <div className="header">
+              <div className="header-content">
+                <h1>Clinic Appointment System</h1>
+                {user && (
+                  <div>
+                    <span>Welcome, {user.name} ({user.role}) </span>
+                    <button className="btn btn-primary" onClick={handleLogout}>
+                      Logout
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+            
+            <div className="container">
+              {error && <div className="error">{error}</div>}
+              {success && <div className="success">{success}</div>}
+              
+              {page === 'login' && (
+                <LoginForm 
+                  onLogin={handleLogin}
+                  onSwitchToRegister={() => setPage('register')}
+                />
+              )}
+              
+              {page === 'register' && (
+                <RegisterForm 
+                  onRegister={handleRegister}
+                  onSwitchToLogin={() => setPage('login')}
+                />
+              )}
+              
+              {page === 'dashboard' && user && (
+                <Dashboard user={user} />
+              )}
+            </div>
+          </div>
+        );
+      }
+      
+      function LoginForm({ onLogin, onSwitchToRegister }) {
+        const [email, setEmail] = useState('');
+        const [password, setPassword] = useState('');
+        
+        const handleSubmit = (e) => {
+          e.preventDefault();
+          onLogin(email, password);
+        };
+        
+        return (
+          <div className="card">
+            <h2>Login</h2>
+            <form onSubmit={handleSubmit}>
+              <input
+                type="email"
+                placeholder="Email"
+                className="form-input"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+              <input
+                type="password"
+                placeholder="Password"
+                className="form-input"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+              <button type="submit" className="btn btn-primary">
+                Login
+              </button>
+            </form>
+            <p>
+              Don't have an account?{' '}
+              <a href="#" onClick={onSwitchToRegister}>Register here</a>
+            </p>
+            <p>
+              <strong>Admin demo:</strong> admin@example.com / Password!
+            </p>
+          </div>
+        );
+      }
+      
+      function RegisterForm({ onRegister, onSwitchToLogin }) {
+        const [name, setName] = useState('');
+        const [email, setEmail] = useState('');
+        const [password, setPassword] = useState('');
+        
+        const handleSubmit = (e) => {
+          e.preventDefault();
+          onRegister(name, email, password);
+        };
+        
+        return (
+          <div className="card">
+            <h2>Register</h2>
+            <form onSubmit={handleSubmit}>
+              <input
+                type="text"
+                placeholder="Full Name"
+                className="form-input"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+              />
+              <input
+                type="email"
+                placeholder="Email"
+                className="form-input"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+              <input
+                type="password"
+                placeholder="Password (min. 6 characters)"
+                className="form-input"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                minLength="6"
+              />
+              <button type="submit" className="btn btn-primary">
+                Register
+              </button>
+            </form>
+            <p>
+              Already have an account?{' '}
+              <a href="#" onClick={onSwitchToLogin}>Login here</a>
+            </p>
+          </div>
+        );
+      }
+      
+      function Dashboard({ user }) {
+        if (user.role === 'Admin') {
+          return <AdminDashboard />;
+        } else {
+          return <PatientDashboard />;
+        }
+      }
+      
+      function PatientDashboard() {
+        const [slots, setSlots] = useState([]);
+        const [bookings, setBookings] = useState([]);
+        const [loading, setLoading] = useState(true);
+        
+        useEffect(() => {
+          fetchSlots();
+          fetchBookings();
+        }, []);
+        
+        const fetchSlots = async () => {
+          try {
+            const today = new Date();
+            const sevenDaysLater = new Date();
+            sevenDaysLater.setDate(today.getDate() + 7);
+            
+            const from = today.toISOString().split('T')[0];
+            const to = sevenDaysLater.toISOString().split('T')[0];
+            
+            const response = await axios.get(`${API_BASE}/api/slots?from=${from}&to=${to}`);
+            setSlots(response.data);
+          } catch (error) {
+            console.error('Error fetching slots:', error);
+          }
+        };
+        
+        const fetchBookings = async () => {
+          try {
+            const response = await axios.get(`${API_BASE}/api/my-bookings`);
+            setBookings(response.data);
+            setLoading(false);
+          } catch (error) {
+            console.error('Error fetching bookings:', error);
+            setLoading(false);
+          }
+        };
+        
+        const bookSlot = async (slotId) => {
+          try {
+            await axios.post(`${API_BASE}/api/book`, { slotId });
+            alert('Appointment booked successfully!');
+            fetchSlots();
+            fetchBookings();
+          } catch (error) {
+            alert(error.response?.data?.error || 'Failed to book appointment');
+          }
+        };
+        
+        const formatDate = (dateString) => {
+          return new Date(dateString).toLocaleDateString('en-US', {
+            weekday: 'long',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric'
+          });
+        };
+        
+        const formatTime = (dateString) => {
+          return new Date(dateString).toLocaleTimeString('en-US', {
+            hour: '2-digit',
+            minute: '2-digit'
+          });
+        };
+        
+        if (loading) {
+          return <div>Loading...</div>;
+        }
+        
+        return (
+          <div>
+            <h2>Available Appointments</h2>
+            <div className="grid grid-cols-3">
+              {slots.map(slot => (
+                <div key={slot.id} className="card">
+                  <h3>{formatDate(slot.startAt)}</h3>
+                  <p>{formatTime(slot.startAt)} - {formatTime(slot.endAt)}</p>
+                  <button 
+                    className="btn btn-primary"
+                    onClick={() => bookSlot(slot.id)}
+                  >
+                    Book Appointment
+                  </button>
+                </div>
+              ))}
+            </div>
+            
+            <h2>My Appointments</h2>
+            {bookings.map(booking => (
+              <div key={booking.id} className="card">
+                <h3>{formatDate(booking.slot.startAt)}</h3>
+                <p>{formatTime(booking.slot.startAt)} - {formatTime(booking.slot.endAt)}</p>
+              </div>
+            ))}
+          </div>
+        );
+      }
+      
+      function AdminDashboard() {
+        const [bookings, setBookings] = useState([]);
+        const [loading, setLoading] = useState(true);
+        
+        useEffect(() => {
+          fetchAllBookings();
+        }, []);
+        
+        const fetchAllBookings = async () => {
+          try {
+            const response = await axios.get(`${API_BASE}/api/all-bookings`);
+            setBookings(response.data);
+            setLoading(false);
+          } catch (error) {
+            console.error('Error fetching bookings:', error);
+            setLoading(false);
+          }
+        };
+        
+        const formatDate = (dateString) => {
+          return new Date(dateString).toLocaleDateString('en-US', {
+            weekday: 'long',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric'
+          });
+        };
+        
+        const formatTime = (dateString) => {
+          return new Date(dateString).toLocaleTimeString('en-US', {
+            hour: '2-digit',
+            minute: '2-digit'
+          });
+        };
+        
+        if (loading) {
+          return <div>Loading...</div>;
+        }
+        
+        return (
+          <div>
+            <h2>All Appointments</h2>
+            {bookings.map(booking => (
+              <div key={booking.id} className="card">
+                <h3>Patient: {booking.user.name}</h3>
+                <p>Email: {booking.user.email}</p>
+                <p>Date: {formatDate(booking.slot.startAt)}</p>
+                <p>Time: {formatTime(booking.slot.startAt)} - {formatTime(booking.slot.endAt)}</p>
+              </div>
+            ))}
+          </div>
+        );
+      }
+      
+      ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+  </body>
+</html>
